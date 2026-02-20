@@ -5,6 +5,13 @@ CREATE TABLE IF NOT EXISTS images (
   file_path TEXT NOT NULL UNIQUE,
   sha256 TEXT NOT NULL,
   file_size INTEGER NOT NULL,
+  raw_width INTEGER,
+  raw_height INTEGER,
+  processed_width INTEGER,
+  processed_height INTEGER,
+  scale_x REAL,
+  scale_y REAL,
+  -- Legacy fields kept for backward compatibility in existing tools.
   width INTEGER,
   height INTEGER,
   analyzed_sha256 TEXT,

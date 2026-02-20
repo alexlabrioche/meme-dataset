@@ -22,8 +22,9 @@ def analyze_image(
     *,
     image_height: int | None,
     rules: RulesConfig,
+    ocr_lang: str = "eng",
 ) -> dict[str, object]:
-    ocr = run_ocr(image_path)
+    ocr = run_ocr(image_path, lang=ocr_lang)
     faces = detect_faces(image_path)
     bubbles = detect_bubbles(image_path)
     bubble_candidate = bubble_candidate_status(image_path)

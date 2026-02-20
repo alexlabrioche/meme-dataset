@@ -33,15 +33,19 @@ def _empty_result() -> OCRResult:
     return OCRResult(full_text="", avg_confidence=0.0, blocks=[], engine="none")
 
 
-def run_ocr(image_path: Path) -> OCRResult:
+def run_ocr(image_path: Path, *, lang: str = "eng") -> OCRResult:
     if pytesseract is None or Image is None:
         return _empty_result()
 
     try:
         with Image.open(image_path) as img:
-            data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
+            data = pytesseract.image_to_data(
+                img,
+                lang=lang,
+                output_type=pytesseract.Output.DICT,
+            )
     except Exception:
-        return _empty_result()
+        return OCRResult(full_text="", avg_confidence=0.0, blocks=[], engine=f"tesseract_error:{lang}")
 
     blocks: list[OCRBlock] = []
     confidences: list[float] = []
@@ -76,7 +80,7 @@ def run_ocr(image_path: Path) -> OCRResult:
         full_text=full_text,
         avg_confidence=avg_confidence,
         blocks=blocks,
-        engine="tesseract",
+        engine=f"tesseract:{lang}",
     )
 
 

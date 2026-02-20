@@ -56,18 +56,55 @@ meme-dataset-builder/
 - Python 3.12
 - `uv`
 
-## Commandes (phase 1)
+## Commandes resumees
 
-Depuis la racine du repo:
+Depuis la racine du repo.
+
+Initialiser et scanner:
 
 ```bash
-uv run --project python python/scripts/init_db.py
+uv run --project python python/src/main.py init-db
 uv run --project python python/src/main.py scan --normalize
-uv run --project python python/src/main.py analyze
-uv run --project python python/scripts/export_dataset.py
 ```
 
-Pipeline complète en une commande:
+Generer un `processed` web-friendly (max width 1024 + compression):
+
+```bash
+uv run --project python python/src/main.py scan --normalize --max-width 1024 --jpeg-quality 82 --webp-quality 80
+```
+
+Analyser (avec progression):
+
+```bash
+uv run --project python python/src/main.py --verbose analyze --force --log-every 10
+```
+
+Analyser en OCR FR+EN (si tes langues Tesseract sont installees):
+
+```bash
+uv run --project python python/src/main.py --verbose analyze --force --ocr-lang fra+eng+spa --log-every 10
+```
+
+Exporter:
+
+```bash
+uv run --project python python/src/main.py export
+```
+
+Voir les stats (couverture OCR, QA flags, top tags):
+
+```bash
+uv run --project python python/src/main.py stats
+uv run --project python python/src/main.py stats --as-json
+```
+
+Sanitiser les chemins (lowercase + sans espaces) dans `raw/` et `processed/`:
+
+```bash
+uv run --project python python/src/main.py sanitize-paths
+```
+
+Pipeline complete en une commande:
 
 ```bash
 uv run --project python python/src/main.py all --normalize
@@ -77,6 +114,10 @@ uv run --project python python/src/main.py all --normalize
 
 - OCR: tente Tesseract si disponible (`pytesseract` + binaire `tesseract`), sinon retourne vide.
 - Faces/CLIP/Bulles: stubs prêts à remplacer en Sprint 2+.
+- Contrat géométrique exporté par image:
+  - `raw_width`, `raw_height` (référence canonique)
+  - `processed_width`, `processed_height`
+  - `scale_x`, `scale_y` (conversion processed -> raw)
 - QA flags initiaux:
   - `low_ocr_confidence`
   - `too_many_tags`
