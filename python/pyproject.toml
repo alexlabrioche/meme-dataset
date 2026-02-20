@@ -1,0 +1,10 @@
+[project]
+name = "meme-dataset-builder"
+version = "0.1.0"
+description = "Local pipeline to build and curate a meme dataset"
+readme = "../README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false
