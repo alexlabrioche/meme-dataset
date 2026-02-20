@@ -4,6 +4,7 @@
   "packageManager": "pnpm@10.6.2",
   "scripts": {
     "dev": "turbo run dev --parallel",
+    "dev:apps": "turbo run dev --parallel --filter=./apps/web --filter=./apps/admin",
     "dev:web": "turbo run dev --filter=./apps/web",
     "dev:admin": "turbo run dev --filter=./apps/admin",
     "build": "turbo run build",
