@@ -1,0 +1,17 @@
+{
+  "name": "meme-dataset-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.6.2",
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "dev:web": "turbo run dev --filter=./apps/web",
+    "dev:admin": "turbo run dev --filter=./apps/admin",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "clean": "turbo run clean --parallel"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.6"
+  }
+}

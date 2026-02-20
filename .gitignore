@@ -10,6 +10,13 @@ wheels/
 .venv
 python/.venv/
 
+# Node / Monorepo
+node_modules/
+.pnpm-store/
+.turbo/
+pnpm-lock.yaml
+*.tsbuildinfo
+
 # Dataset artifacts
 data/raw/*
 !data/raw/.gitkeep
