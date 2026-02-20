@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from pipeline.bubbles import bubble_candidate_status, detect_bubbles
-from pipeline.clip_tags import predict_clip_tags, structural_tags
+from pipeline.clip_tags import ClipConfig, predict_clip_tags, structural_tags
 from pipeline.faces import detect_faces
 from pipeline.ocr import blocks_to_jsonable, run_ocr
 from review.quality_rules import RulesConfig, compute_qa_flags
@@ -23,6 +23,7 @@ def analyze_image(
     image_height: int | None,
     rules: RulesConfig,
     ocr_lang: str = "eng",
+    clip_config: ClipConfig | None = None,
 ) -> dict[str, object]:
     ocr = run_ocr(image_path, lang=ocr_lang)
     faces = detect_faces(image_path)
@@ -32,7 +33,7 @@ def analyze_image(
     ocr_blocks = blocks_to_jsonable(ocr.blocks)
     has_text = bool(ocr.full_text.strip())
 
-    semantic_tags = predict_clip_tags(image_path)
+    semantic_tags = predict_clip_tags(image_path, config=clip_config)
     structure = structural_tags(has_text=has_text, ocr_blocks=ocr_blocks, image_height=image_height)
     tags = _merge_tags(semantic_tags, structure)
 

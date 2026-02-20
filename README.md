@@ -3,7 +3,7 @@
 Bootstrap local pour construire un dataset de mèmes en mode offline:
 
 - ingestion depuis `data/raw`
-- analyse automatique (OCR + stubs faces/CLIP/bulles)
+- analyse automatique (OCR + CLIP + stubs faces/bulles)
 - QA flags
 - export dataset/review JSONL
 
@@ -55,6 +55,7 @@ meme-dataset-builder/
 
 - Python 3.12
 - `uv`
+- Tesseract (binaire système)
 
 ## Commandes resumees
 
@@ -79,10 +80,16 @@ Analyser (avec progression):
 uv run --project python python/src/main.py --verbose analyze --force --log-every 10
 ```
 
-Analyser en OCR FR+EN (si tes langues Tesseract sont installees):
+Analyser en OCR FR+EN+ES (si tes langues Tesseract sont installees):
 
 ```bash
 uv run --project python python/src/main.py --verbose analyze --force --ocr-lang fra+eng+spa --log-every 10
+```
+
+Analyser avec CLIP réel (modèle + seuil + top-k):
+
+```bash
+uv run --project python python/src/main.py --verbose analyze --force --ocr-lang fra+eng+spa --clip-model openai/clip-vit-base-patch32 --clip-top-k 8 --clip-score-threshold 0.2 --log-every 10
 ```
 
 Exporter:
@@ -110,14 +117,34 @@ Pipeline complete en une commande:
 uv run --project python python/src/main.py all --normalize
 ```
 
+## CLIP tags
+
+- `DEFAULT_CANDIDATE_LABELS` (dans `python/src/pipeline/clip_tags.py`) est une taxonomie de départ définie manuellement.
+- CLIP classe l'image uniquement parmi cette liste de labels.
+- Pour personnaliser le vocabulaire sans modifier le code, passe un fichier via `--clip-labels-file` (txt: 1 label/ligne, ou JSON array).
+
+Exemple:
+
+```bash
+uv run --project python python/src/main.py --verbose analyze --force --clip-labels-file data/cache/clip_labels.txt --clip-top-k 8 --clip-score-threshold 0.2
+```
+
+Quand relancer:
+
+- Changement OCR/CLIP (langues, modèle, labels, seuils): `analyze --force` puis `export` puis `stats`.
+- Nouvelles images seulement: `scan --normalize` puis `analyze` (sans `--force`) puis `export` puis `stats`.
+- Changement export uniquement: `export`.
+
 ## Détails MVP
 
 - OCR: tente Tesseract si disponible (`pytesseract` + binaire `tesseract`), sinon retourne vide.
-- Faces/CLIP/Bulles: stubs prêts à remplacer en Sprint 2+.
+- CLIP tags: zero-shot réel via Transformers (`openai/clip-vit-base-patch32`) avec fallback minimal si dépendances absentes.
+- Faces/Bulles: stubs prêts à remplacer en Sprint 2+.
 - Contrat géométrique exporté par image:
   - `raw_width`, `raw_height` (référence canonique)
   - `processed_width`, `processed_height`
   - `scale_x`, `scale_y` (conversion processed -> raw)
+  - `safe_zones_auto` (zones candidates pour écrire du texte sans recouvrir l'OCR existant)
 - QA flags initiaux:
   - `low_ocr_confidence`
   - `too_many_tags`
@@ -127,6 +154,6 @@ uv run --project python python/src/main.py all --normalize
 
 ## Évolution recommandée
 
-- Sprint 2: faces (détection), CLIP tags réels, FAISS clip.
+- Sprint 2: faces (détection), QA manuelle, FAISS clip.
 - Sprint 3: identités célébrités + boucle de review manuelle.
 - Sprint 4: modèle bulles custom.

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from db.repo import MemeRepository
 from pipeline.analyze import analyze_image
+from pipeline.clip_tags import ClipConfig, DEFAULT_CANDIDATE_LABELS
 from pipeline.preprocess import normalize_image
 from review.quality_rules import RulesConfig
 from utils.hashing import sha256_file
@@ -45,6 +46,47 @@ def configure_logging(verbose: bool) -> None:
         format="%(asctime)s | %(levelname)s | %(message)s",
         datefmt="%H:%M:%S",
     )
+    noisy_loggers = (
+        "httpx",
+        "httpcore",
+        "huggingface_hub",
+        "filelock",
+        "transformers",
+        "urllib3",
+    )
+    for logger_name in noisy_loggers:
+        logging.getLogger(logger_name).setLevel(logging.WARNING)
+
+
+def load_clip_labels(labels_file: str | None) -> tuple[str, ...]:
+    if not labels_file:
+        return DEFAULT_CANDIDATE_LABELS
+
+    path = Path(labels_file)
+    if not path.exists():
+        raise FileNotFoundError(f"CLIP labels file not found: {path}")
+
+    if path.suffix.lower() == ".json":
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, list):
+            raise ValueError("CLIP labels JSON must be an array of strings")
+        labels = [str(item).strip() for item in raw if str(item).strip()]
+    else:
+        labels = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for label in labels:
+        lowered = label.lower()
+        if lowered in seen:
+            continue
+        seen.add(lowered)
+        deduped.append(label)
+
+    if not deduped:
+        raise ValueError("CLIP labels file is empty after parsing")
+
+    return tuple(deduped)
 
 
 def cmd_init_db(args: argparse.Namespace) -> None:
@@ -144,6 +186,13 @@ def cmd_analyze(args: argparse.Namespace) -> None:
         ocr_min_confidence=float(args.ocr_min_confidence),
         max_tags=int(args.max_tags),
     )
+    clip_labels = load_clip_labels(args.clip_labels_file)
+    clip_config = ClipConfig(
+        model_name=str(args.clip_model),
+        score_threshold=float(args.clip_score_threshold),
+        top_k=max(1, int(args.clip_top_k)),
+        candidate_labels=clip_labels,
+    )
 
     run_id = repo.create_run("analyze", status="running")
     processed = 0
@@ -155,11 +204,13 @@ def cmd_analyze(args: argparse.Namespace) -> None:
         images = repo.list_images_for_analysis(force=args.force, limit=args.limit)
         total = len(images)
         LOGGER.info(
-            "Analyze started: total=%d force=%s limit=%s ocr_lang=%s",
+            "Analyze started: total=%d force=%s limit=%s ocr_lang=%s clip_model=%s clip_labels=%d",
             total,
             args.force,
             args.limit,
             args.ocr_lang,
+            clip_config.model_name,
+            len(clip_config.candidate_labels),
         )
         started_at = time.perf_counter()
 
@@ -177,6 +228,7 @@ def cmd_analyze(args: argparse.Namespace) -> None:
                 image_height=row["raw_height"],
                 rules=rules,
                 ocr_lang=args.ocr_lang,
+                clip_config=clip_config,
             )
             ocr_engine = str(analysis.get("ocr", {}).get("engine", ""))
             if ocr_engine.startswith("tesseract_error:"):
@@ -421,6 +473,28 @@ def build_parser() -> argparse.ArgumentParser:
         default="eng",
         help="Tesseract OCR language(s), e.g. 'eng' or 'fra+eng'",
     )
+    analyze_parser.add_argument(
+        "--clip-model",
+        default="openai/clip-vit-base-patch32",
+        help="CLIP model identifier (Hugging Face)",
+    )
+    analyze_parser.add_argument(
+        "--clip-top-k",
+        type=int,
+        default=8,
+        help="Max number of semantic CLIP tags per image (default: 8)",
+    )
+    analyze_parser.add_argument(
+        "--clip-score-threshold",
+        type=float,
+        default=0.2,
+        help="Minimum CLIP score to keep a semantic tag (default: 0.2)",
+    )
+    analyze_parser.add_argument(
+        "--clip-labels-file",
+        default=None,
+        help="Optional newline or JSON file with candidate CLIP labels",
+    )
     analyze_parser.add_argument("--ocr-min-confidence", type=float, default=0.6)
     analyze_parser.add_argument("--max-tags", type=int, default=12)
     analyze_parser.set_defaults(func=cmd_analyze)
@@ -452,6 +526,10 @@ def build_parser() -> argparse.ArgumentParser:
     all_parser.add_argument("--limit", type=int, default=None)
     all_parser.add_argument("--log-every", type=int, default=25)
     all_parser.add_argument("--ocr-lang", default="eng")
+    all_parser.add_argument("--clip-model", default="openai/clip-vit-base-patch32")
+    all_parser.add_argument("--clip-top-k", type=int, default=8)
+    all_parser.add_argument("--clip-score-threshold", type=float, default=0.2)
+    all_parser.add_argument("--clip-labels-file", default=None)
     all_parser.add_argument("--ocr-min-confidence", type=float, default=0.6)
     all_parser.add_argument("--max-tags", type=int, default=12)
     all_parser.set_defaults(func=cmd_all)

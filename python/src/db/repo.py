@@ -5,6 +5,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from pipeline.safe_zones import compute_safe_zones
+
 
 class MemeRepository:
     def __init__(self, db_path: Path, schema_path: Path) -> None:
@@ -460,9 +462,18 @@ class MemeRepository:
                 "faces": self._list_faces(image_id),
                 "tags": self._list_tags(image_id),
                 "qa_flags": self._list_qa_flags(image_id),
+                "safe_zones_auto": [],
                 "bubbles": [],
                 "bubble_candidate": "unknown",
             }
+            ocr_blocks = []
+            if isinstance(record["ocr"], dict):
+                ocr_blocks = list(record["ocr"].get("blocks", []))
+            record["safe_zones_auto"] = compute_safe_zones(
+                image_width=row["raw_width"],
+                image_height=row["raw_height"],
+                ocr_blocks=ocr_blocks,
+            )
             records.append(record)
 
         return records
